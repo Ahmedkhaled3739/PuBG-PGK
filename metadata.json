@@ -1,0 +1,6 @@
+{
+  "name": "STORM DROP — ساحة البقاء",
+  "description": "لعبة باتل رويال ثلاثية الأبعاد مستوحاة من ببجي وفري فاير تدعم اللعب أونلاين ضد لاعبين حقيقيين وأوفلاين ضد روبوتات ذكية مع حسابات وحفظ التقدم.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

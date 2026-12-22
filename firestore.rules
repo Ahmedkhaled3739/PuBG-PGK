@@ -1,0 +1,343 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 3 && code.size() <= 24 && code.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped owner/admin for creating and managing live promo codes
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'ahmedff5262@gmail.com';
+    }
+
+    // PrivateUser validation (PII isolated)
+    function isValidPrivateUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // PlayerProfile validation (no PII)
+    function isValidPlayerProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'callsign', 'skinId', 'preferredWeapon',
+          'level', 'xp', 'kills', 'wins', 'matches', 'coins',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'playerId', 'callsign', 'skinId', 'preferredWeapon',
+          'level', 'xp', 'kills', 'wins', 'matches', 'coins',
+          'renameCards', 'renameUsed', 'unlockedSkins',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && (!('playerId' in data) || (data.playerId is string && data.playerId.size() >= 6 && data.playerId.size() <= 14 && data.playerId.matches('^[0-9]+$')))
+        && data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 20
+        && data.callsign.matches('^[a-zA-Z0-9_\\-\\p{Arabic} ]+$')
+        && data.skinId in ['desert', 'jungle', 'shadow', 'crimson', 'arctic', 'gold']
+        && data.preferredWeapon in ['ak47', 'm416', 'mp5', 'awm']
+        && data.level is int && data.level >= 1 && data.level <= 200
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.kills is int && data.kills >= 0 && data.kills <= 1000000
+        && data.wins is int && data.wins >= 0 && data.wins <= 100000
+        && data.matches is int && data.matches >= 0 && data.matches <= 500000
+        && data.coins is int && data.coins >= 0 && data.coins <= 10000000
+        && (!('renameCards' in data) || (data.renameCards is int && data.renameCards >= 0 && data.renameCards <= 50))
+        && (!('renameUsed' in data) || data.renameUsed is bool)
+        && (!('unlockedSkins' in data) || (data.unlockedSkins is list && data.unlockedSkins.size() <= 10 && (data.unlockedSkins.size() == 0 || data.unlockedSkins[0] is string)))
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // MatchRecord validation (immutable)
+    function isValidMatchRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'mode', 'placement', 'totalPlayers',
+          'kills', 'damage', 'survivedSec', 'xpEarned', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'mode', 'mapId', 'placement', 'totalPlayers',
+          'kills', 'damage', 'survivedSec', 'xpEarned', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.mode in ['online', 'offline', 'wow']
+        && (!('mapId' in data) || (data.mapId is string && data.mapId.size() >= 1 && data.mapId.size() <= 64))
+        && data.placement is int && data.placement >= 1 && data.placement <= 100
+        && data.totalPlayers is int && data.totalPlayers >= 1 && data.totalPlayers <= 100
+        && data.kills is int && data.kills >= 0 && data.kills <= 100
+        && data.damage is int && data.damage >= 0 && data.damage <= 50000
+        && data.survivedSec is int && data.survivedSec >= 0 && data.survivedSec <= 7200
+        && data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 10000
+        && data.createdAt is timestamp;
+    }
+
+    // WowMap validation (community-created maps)
+    function isValidWowMap(data) {
+      return data.keys().hasAll([
+          'code', 'name', 'biome', 'creatorUid', 'creatorName',
+          'maxPlayers', 'plays', 'likes', 'obstaclesJson', 'isPublic',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'name', 'biome', 'creatorUid', 'creatorName',
+          'maxPlayers', 'plays', 'likes', 'obstaclesJson', 'isPublic',
+          'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 10 && data.code.matches('^[A-Z0-9]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 36
+        && data.biome in ['erangel', 'miramar', 'sanhok', 'livik', 'vikendi']
+        && data.creatorUid is string && isValidId(data.creatorUid)
+        && data.creatorName is string && data.creatorName.size() >= 2 && data.creatorName.size() <= 20
+        && data.maxPlayers is int && data.maxPlayers >= 2 && data.maxPlayers <= 20
+        && data.plays is int && data.plays >= 0 && data.plays <= 10000000
+        && data.likes is int && data.likes >= 0 && data.likes <= 10000000
+        && data.obstaclesJson is string && data.obstaclesJson.size() >= 2 && data.obstaclesJson.size() <= 14000
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // PromoCode validation
+    function isValidPromoCode(data, code) {
+      return data.keys().hasAll([
+          'code', 'title', 'rewardType', 'rewardAmount',
+          'maxUses', 'usedCount', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'title', 'rewardType', 'rewardAmount', 'rewardSkin',
+          'maxUses', 'usedCount', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.code is string && data.code == code && isValidCode(data.code)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 40
+        && data.rewardType in ['coins', 'xp', 'renameCard', 'skin']
+        && data.rewardAmount is int && data.rewardAmount >= 0 && data.rewardAmount <= 50000
+        && (!('rewardSkin' in data) || data.rewardSkin in ['desert', 'jungle', 'shadow', 'crimson', 'arctic', 'gold'])
+        && data.maxUses is int && data.maxUses >= 1 && data.maxUses <= 100000
+        && data.usedCount is int && data.usedCount >= 0 && data.usedCount <= data.maxUses
+        && data.active is bool
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // PromoRedemption validation
+    function isValidRedemption(data, userId, code) {
+      return data.keys().hasAll(['uid', 'code', 'rewardType', 'rewardAmount', 'redeemedAt'])
+        && data.keys().hasOnly(['uid', 'code', 'rewardType', 'rewardAmount', 'redeemedAt'])
+        && data.uid == userId && isValidId(userId)
+        && data.code == code && isValidCode(code)
+        && data.rewardType in ['coins', 'xp', 'renameCard', 'skin']
+        && data.rewardAmount is int && data.rewardAmount >= 0 && data.rewardAmount <= 50000
+        && data.redeemedAt == request.time;
+    }
+
+    // Connectivity ping
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Private PII collection + one-time promo redemption receipts
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidPrivateUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if false;
+
+      match /redemptions/{code} {
+        allow get: if isValidId(userId) && isOwner(userId) && isValidCode(code);
+        allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isVerified() && isValidId(userId) && isOwner(userId) && isValidCode(code)
+          && isValidRedemption(incoming(), userId, code)
+          && exists(/databases/$(database)/documents/promoCodes/$(code))
+          && get(/databases/$(database)/documents/promoCodes/$(code)).data.active == true;
+        allow update, delete: if false;
+      }
+    }
+
+    // Public player profiles: owner writes, signed-in reads public leaderboard
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (existing().isPublic == true || isOwner(userId));
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().level == 1
+        && incoming().xp == 0
+        && incoming().kills == 0
+        && incoming().wins == 0
+        && incoming().matches == 0
+        && incoming().coins == 500
+        && (!('renameCards' in incoming()) || incoming().renameCards == 1)
+        && (!('renameUsed' in incoming()) || incoming().renameUsed == false)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Change loadout / skin / visibility (cannot change callsign freely!)
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['skinId', 'preferredWeapon', 'isPublic', 'playerId', 'renameCards', 'renameUsed', 'unlockedSkins', 'updatedAt'])
+            && (!('playerId' in existing()) || incoming().playerId == existing().playerId)
+            && (incoming().diff(existing()).affectedKeys().hasOnly(['skinId', 'preferredWeapon', 'isPublic', 'updatedAt']))
+          )
+          // Action 2: Backfill new profile fields once for older profiles
+          || (
+            !('playerId' in existing())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['playerId', 'renameCards', 'renameUsed', 'unlockedSkins', 'updatedAt'])
+            && incoming().renameCards == 1
+            && incoming().renameUsed == false
+          )
+          // Action 3: Spend ONE ID Rename Card to change callsign
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'renameCards', 'renameUsed', 'updatedAt'])
+            && ('renameCards' in existing())
+            && existing().renameCards >= 1
+            && incoming().renameCards == existing().renameCards - 1
+            && incoming().renameUsed == true
+          )
+          // Action 4: Record completed match progression (bounded deltas)
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['level', 'xp', 'kills', 'wins', 'matches', 'coins', 'updatedAt'])
+            && incoming().matches >= existing().matches
+            && incoming().matches <= existing().matches + 1
+            && incoming().kills >= existing().kills
+            && incoming().kills <= existing().kills + 50
+            && incoming().wins >= existing().wins
+            && incoming().wins <= existing().wins + 1
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 5000
+            && incoming().coins >= existing().coins
+            && incoming().coins <= existing().coins + 2000
+          )
+          // Action 5: Claim verified promo code reward
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['coins', 'xp', 'level', 'renameCards', 'unlockedSkins', 'updatedAt'])
+            && incoming().coins >= existing().coins
+            && incoming().coins <= existing().coins + 50000
+            && incoming().xp >= existing().xp
+            && incoming().xp <= existing().xp + 50000
+            && (!('renameCards' in existing()) || incoming().renameCards <= existing().renameCards + 5)
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Match history records: immutable, owner-only
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(matchId)
+        && isValidMatchRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // WOW Community-created maps
+    match /wowMaps/{mapId} {
+      allow get: if isValidId(mapId) && isSignedIn() && (existing().isPublic == true || existing().creatorUid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerified() && isValidId(mapId)
+        && isValidWowMap(incoming())
+        && incoming().creatorUid == request.auth.uid
+        && incoming().plays == 0
+        && incoming().likes == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(mapId)
+        && isValidWowMap(incoming())
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Increment plays/likes by at most 1
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['plays', 'likes', 'updatedAt'])
+            && incoming().plays >= existing().plays && incoming().plays <= existing().plays + 1
+            && incoming().likes >= existing().likes && incoming().likes <= existing().likes + 1
+          )
+          // Creator edit
+          || (
+            existing().creatorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'biome', 'maxPlayers', 'obstaclesJson', 'isPublic', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(mapId) && (existing().creatorUid == request.auth.uid || isAdmin());
+    }
+
+    // Real Redeemable Promo Codes (Admin creates/manages; verified players read by exact code & atomically increment usedCount)
+    match /promoCodes/{code} {
+      allow get: if isValidCode(code) && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidCode(code)
+        && isValidPromoCode(incoming(), code)
+        && incoming().createdBy == request.auth.uid
+        && incoming().usedCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidCode(code) && isValidPromoCode(incoming(), code)
+        && incoming().code == existing().code
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'rewardType', 'rewardAmount', 'rewardSkin', 'maxUses', 'active', 'updatedAt']))
+          || (
+            isVerified()
+            && existing().active == true
+            && existing().usedCount < existing().maxUses
+            && incoming().usedCount == existing().usedCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/redemptions/$(code))
+          )
+        );
+      allow delete: if isAdmin() && isValidCode(code);
+    }
+  }
+}

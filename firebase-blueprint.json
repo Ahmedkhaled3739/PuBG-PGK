@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "PrivateUser": {
+      "title": "PrivateUser",
+      "description": "Private authenticated user account information isolated from public profiles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public player profile with unique numeric playerId, career stats, unlocked skins, and one-time ID rename card balance.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerId": { "type": "string", "minLength": 6, "maxLength": 14, "pattern": "^[0-9]+$" },
+        "callsign": { "type": "string", "minLength": 2, "maxLength": 20, "pattern": "^[a-zA-Z0-9_\\-\\u0600-\\u06FF ]+$" },
+        "skinId": { "type": "string", "enum": ["desert", "jungle", "shadow", "crimson", "arctic", "gold"] },
+        "preferredWeapon": { "type": "string", "enum": ["ak47", "m416", "mp5", "awm"] },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "matches": { "type": "integer" },
+        "coins": { "type": "integer" },
+        "renameCards": { "type": "integer" },
+        "renameUsed": { "type": "boolean" },
+        "unlockedSkins": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "playerId", "callsign", "skinId", "preferredWeapon",
+        "level", "xp", "kills", "wins", "matches", "coins",
+        "renameCards", "renameUsed", "unlockedSkins", "isPublic",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable completed match history record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["online", "offline", "wow"] },
+        "mapId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "placement": { "type": "integer" },
+        "totalPlayers": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "damage": { "type": "integer" },
+        "survivedSec": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "mode", "mapId", "placement", "totalPlayers", "kills", "damage", "survivedSec", "xpEarned", "createdAt"]
+    },
+    "WowMap": {
+      "title": "WowMap",
+      "description": "Player-created WOW custom arena map published to the community hub.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 10, "pattern": "^[A-Z0-9]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 36 },
+        "biome": { "type": "string", "enum": ["erangel", "miramar", "sanhok", "livik", "vikendi"] },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorName": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "maxPlayers": { "type": "integer" },
+        "plays": { "type": "integer" },
+        "likes": { "type": "integer" },
+        "obstaclesJson": { "type": "string", "maxLength": 14000 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "biome", "creatorUid", "creatorName", "maxPlayers", "plays", "likes", "obstaclesJson", "isPublic", "createdAt", "updatedAt"]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Real redeemable promo code created and managed by the game admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[A-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "rewardType": { "type": "string", "enum": ["coins", "xp", "renameCard", "skin"] },
+        "rewardAmount": { "type": "integer" },
+        "rewardSkin": { "type": "string", "enum": ["desert", "jungle", "shadow", "crimson", "arctic", "gold"] },
+        "maxUses": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "title", "rewardType", "rewardAmount", "maxUses", "usedCount", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PromoRedemption": {
+      "title": "PromoRedemption",
+      "description": "One-time redemption receipt preventing duplicate promo code claims per user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "code": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "rewardType": { "type": "string", "enum": ["coins", "xp", "renameCard", "skin"] },
+        "rewardAmount": { "type": "integer" },
+        "redeemedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "code", "rewardType", "rewardAmount", "redeemedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUser" },
+      "description": "Private user email/account records accessible strictly by the owner."
+    },
+    "/users/{userId}/redemptions/{code}": {
+      "schema": { "$ref": "#/entities/PromoRedemption" },
+      "description": "Immutable per-user promo redemption receipts preventing double claims."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Public player profiles, stats, unique player ID, and ID rename card balance."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Immutable match history records."
+    },
+    "/wowMaps/{mapId}": {
+      "schema": { "$ref": "#/entities/WowMap" },
+      "description": "Community-created WOW mode custom Battle Royale maps."
+    },
+    "/promoCodes/{code}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Live redeemable promo codes managed by the admin."
+    }
+  }
+}

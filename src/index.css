@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Cairo", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Chakra Petch", "Cairo", ui-sans-serif, sans-serif;
+  --color-tac-amber: #f5a623;
+  --color-tac-gold: #ffd166;
+  --color-tac-olive: #4b5e42;
+  --color-tac-slate: #13191f;
+  --color-tac-panel: #10151b;
+  --color-tac-border: #2c3742;
+  --color-tac-danger: #ef4444;
+  --color-tac-safe: #38bdf8;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: #0d1115;
+    color: #f4efe4;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-tactical {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom crisp chamfered tactical button corners (PUBG/Free Fire aesthetic) */
+.tac-clip {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.tac-clip-sm {
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
